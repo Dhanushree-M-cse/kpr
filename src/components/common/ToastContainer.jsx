@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/useApp';
-import { X, Sparkles, Info, AlertTriangle } from 'lucide-react';
+import { X, CheckCircle2, Info, AlertTriangle } from 'lucide-react';
 
 export default function ToastContainer() {
   const { toasts, dismissToast } = useApp();
@@ -9,7 +9,7 @@ export default function ToastContainer() {
 
   return (
     <div
-      className="fixed top-20 right-4 z-[60] flex flex-col gap-2 w-[92vw] max-w-sm pointer-events-none"
+      className="fixed top-20 right-4 z-[60] flex flex-col gap-2.5 w-[92vw] max-w-sm pointer-events-none"
       aria-live="polite"
     >
       {toasts.map((toast) => {
@@ -19,25 +19,25 @@ export default function ToastContainer() {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl shadow-xl border backdrop-blur-md animate-slide-in ${
+            className={`pointer-events-auto flex items-start gap-3 p-4 rounded-2xl shadow-lg border bg-white animate-slide-in ${
               isSuccess
-                ? 'bg-[#14251F]/95 text-white border-[#C8F169]/50'
+                ? 'border-emerald-200'
                 : isWarning
-                ? 'bg-amber-50/95 text-amber-950 border-amber-300'
-                : 'bg-white/95 text-[#14251F] border-slate-200'
+                ? 'border-amber-200'
+                : 'border-slate-200'
             }`}
           >
             <div
-              className={`p-1.5 rounded-xl shrink-0 ${
+              className={`p-1.5 rounded-lg shrink-0 ${
                 isSuccess
-                  ? 'bg-[#C8F169] text-[#14251F]'
+                  ? 'bg-emerald-50 text-emerald-700'
                   : isWarning
-                  ? 'bg-amber-200 text-amber-900'
-                  : 'bg-emerald-100 text-emerald-800'
+                  ? 'bg-amber-50 text-amber-700'
+                  : 'bg-slate-100 text-slate-600'
               }`}
             >
               {isSuccess ? (
-                <Sparkles className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4" />
               ) : isWarning ? (
                 <AlertTriangle className="w-4 h-4" />
               ) : (
@@ -46,13 +46,11 @@ export default function ToastContainer() {
             </div>
 
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-extrabold leading-tight">{toast.title}</p>
+              <p className="text-sm font-semibold text-slate-900 leading-snug">
+                {toast.title}
+              </p>
               {toast.message && (
-                <p
-                  className={`text-[11px] mt-0.5 leading-snug ${
-                    isSuccess ? 'text-emerald-100/85' : 'text-slate-600'
-                  }`}
-                >
+                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                   {toast.message}
                 </p>
               )}
@@ -63,9 +61,7 @@ export default function ToastContainer() {
                     toast.action.onClick();
                     dismissToast(toast.id);
                   }}
-                  className={`mt-1.5 text-[11px] font-black underline underline-offset-2 ${
-                    isSuccess ? 'text-[#C8F169]' : 'text-emerald-800'
-                  }`}
+                  className="mt-1.5 text-xs font-semibold text-[#163A2E] hover:underline"
                 >
                   {toast.action.label}
                 </button>
@@ -76,13 +72,9 @@ export default function ToastContainer() {
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Dismiss notification"
-              className={`p-1 rounded-lg transition-colors shrink-0 ${
-                isSuccess
-                  ? 'text-emerald-200 hover:bg-emerald-900'
-                  : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
-              }`}
+              className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         );

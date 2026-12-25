@@ -19,20 +19,20 @@ export default function ConfirmModal({
           <div
             className={`p-2.5 rounded-xl shrink-0 ${
               variant === 'danger'
-                ? 'bg-rose-100 text-rose-600'
-                : 'bg-amber-100 text-amber-700'
+                ? 'bg-red-50 text-red-600'
+                : 'bg-amber-50 text-amber-700'
             }`}
           >
             <AlertTriangle className="w-5 h-5" />
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed pt-1">{message}</p>
+          <p className="text-sm text-slate-600 leading-relaxed pt-0.5">{message}</p>
         </div>
 
         <div className="flex gap-2.5 justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
+            className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition-colors"
           >
             {cancelLabel}
           </button>
@@ -42,10 +42,10 @@ export default function ConfirmModal({
               onConfirm();
               onClose();
             }}
-            className={`px-4 py-2 rounded-xl font-bold text-xs transition-colors shadow-xs ${
+            className={`px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors ${
               variant === 'danger'
-                ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                : 'bg-[#14251F] hover:bg-[#14251F]/90 text-[#C8F169]'
+                ? 'bg-red-600 hover:bg-red-700 text-white'
+                : 'bg-[#163A2E] hover:bg-[#1E4D3D] text-white'
             }`}
           >
             {confirmLabel}

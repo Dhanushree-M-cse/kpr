@@ -8,6 +8,7 @@ import CartDrawer from './components/menu/CartDrawer';
 import BiteBot from './components/chat/BiteBot';
 import ToastContainer from './components/common/ToastContainer';
 
+import AuthPage from './pages/AuthPage';
 import OverviewPage from './pages/OverviewPage';
 import MenuPage from './pages/MenuPage';
 import LiveQueuePage from './pages/LiveQueuePage';
@@ -16,10 +17,32 @@ import StaffDashboardPage from './pages/StaffDashboardPage';
 import NotificationsPage from './pages/NotificationsPage';
 
 function AppContent() {
-  const { activeTab } = useApp();
+  const { isAuthenticated, activeRole, activeTab } = useApp();
   const [isCartOpen, setIsCartOpen] = useState(false);
 
+  if (!isAuthenticated) {
+    return (
+      <>
+        <AuthPage />
+        <ToastContainer />
+      </>
+    );
+  }
+
   const renderActivePage = () => {
+    if (activeRole === 'staff') {
+      switch (activeTab) {
+        case 'staff':
+          return <StaffDashboardPage />;
+        case 'live-queue':
+          return <LiveQueuePage />;
+        case 'notifications':
+          return <NotificationsPage />;
+        default:
+          return <StaffDashboardPage />;
+      }
+    }
+
     switch (activeTab) {
       case 'overview':
         return <OverviewPage onOpenCart={() => setIsCartOpen(true)} />;
@@ -29,8 +52,6 @@ function AppContent() {
         return <LiveQueuePage />;
       case 'my-orders':
         return <OrderTrackerPage onOpenCart={() => setIsCartOpen(true)} />;
-      case 'staff':
-        return <StaffDashboardPage />;
       case 'notifications':
         return <NotificationsPage />;
       default:
@@ -39,29 +60,26 @@ function AppContent() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F7F8F5] text-[#14251F] relative">
-      {/* Desktop Navigation Sidebar */}
+    <div className="flex min-h-screen bg-[#F6F7F4] text-slate-900">
       <Sidebar />
 
-      {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar onOpenCart={() => setIsCartOpen(true)} />
 
-        <main className="flex-1 p-4 md:p-8 pb-24 md:pb-8 max-w-7xl mx-auto w-full">
+        <main className="flex-1 px-4 sm:px-6 lg:px-10 py-6 lg:py-8 pb-28 md:pb-10 max-w-6xl mx-auto w-full">
           {renderActivePage()}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
       <MobileNav />
 
-      {/* Slide-over Cart Drawer */}
-      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
+      {activeRole === 'student' && (
+        <>
+          <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
+          <BiteBot />
+        </>
+      )}
 
-      {/* Floating AI Chatbot Assistant */}
-      <BiteBot />
-
-      {/* Live Toast Notifications */}
       <ToastContainer />
     </div>
   );

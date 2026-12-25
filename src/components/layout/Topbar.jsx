@@ -1,18 +1,25 @@
 import React from 'react';
 import { useApp } from '../../context/useApp';
-import { Search, Bell, ShoppingBag, Flame, Sparkles, X } from 'lucide-react';
-import RoleSwitcher from './RoleSwitcher';
+import { Bell, ShoppingBag, LogOut } from 'lucide-react';
+
+const PAGE_TITLES = {
+  overview: 'Home',
+  menu: 'Menu',
+  'live-queue': 'Live Queue',
+  'my-orders': 'My Orders',
+  staff: 'Staff Dashboard',
+  notifications: 'Notifications'
+};
 
 export default function Topbar({ onOpenCart }) {
   const {
-    searchQuery,
-    setSearchQuery,
     cart,
     unreadNotifCount,
     activeTab,
     setActiveTab,
     activeRole,
-    orders
+    orders,
+    logout
   } = useApp();
 
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -21,113 +28,78 @@ export default function Topbar({ onOpenCart }) {
     (o) => o.status === 'placed' || o.status === 'preparing'
   ).length;
 
-  const handleSearchChange = (value) => {
-    setSearchQuery(value);
-    if (value.trim() && activeRole === 'student' && activeTab !== 'menu') {
-      setActiveTab('menu');
-    }
-  };
-
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 md:px-8 py-3 flex items-center justify-between gap-4 shadow-xs">
-      {/* Left: Mobile Brand & Search Input */}
-      <div className="flex items-center gap-3 flex-1 max-w-md">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
-          onClick={() => setActiveTab('overview')}
-          className="md:hidden flex items-center gap-2 shrink-0"
+          onClick={() => setActiveTab(activeRole === 'staff' ? 'staff' : 'overview')}
+          className="md:hidden w-9 h-9 rounded-xl bg-[#163A2E] text-white flex items-center justify-center font-extrabold text-xs shrink-0"
           aria-label="QueueBite Home"
         >
-          <div className="w-8 h-8 rounded-lg bg-[#14251F] text-[#C8F169] flex items-center justify-center font-bold text-sm">
-            QB
-          </div>
+          QB
         </button>
-
-        <div className="relative w-full">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder="Search dishes (Dosa, Samosa, Chai)..."
-            className="w-full pl-10 pr-8 py-2 text-xs bg-[#F7F8F5] border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#14251F]/20 focus:border-[#14251F] transition-all"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        <h2 className="text-lg font-bold text-slate-900 truncate">
+          {PAGE_TITLES[activeTab] || 'QueueBite'}
+        </h2>
       </div>
 
-      {/* Middle Banner: Prominent Shared Queue Indicator */}
-      <div className="hidden xl:flex items-center gap-2 px-3 py-1 bg-[#14251F] text-[#C8F169] rounded-full border border-emerald-800 text-[11px] font-bold shadow-xs">
-        <Sparkles className="w-3.5 h-3.5 text-[#C8F169]" />
-        <span>One Canteen. One Queue. One Token System.</span>
-      </div>
-
-      {/* Right Actions */}
-      <div className="flex items-center gap-2.5">
-        {/* Canteen Status Badge */}
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        {/* Subtle live queue status pill */}
         <button
           type="button"
           onClick={() => setActiveTab('live-queue')}
-          className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-full transition-colors"
+          className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-medium text-slate-700 transition-colors"
         >
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-          </span>
-          <span className="text-xs font-bold text-emerald-900 flex items-center gap-1">
-            <Flame className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Kitchen Active</span>
-            <span className="text-emerald-700 font-semibold">({activeOrdersCount})</span>
-          </span>
+          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          <span>{activeOrdersCount} in queue</span>
         </button>
 
-        {/* Role Switcher Pill */}
-        <div className="hidden lg:block">
-          <RoleSwitcher />
-        </div>
-
-        {/* Notifications Icon */}
+        {/* Notifications */}
         <button
           type="button"
           onClick={() => setActiveTab('notifications')}
-          className="relative p-2 text-slate-600 hover:text-[#14251F] hover:bg-slate-100 rounded-xl transition-all"
-          title="In-App Notifications"
+          className="relative p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
+          aria-label="Notifications"
+          title="Notifications"
         >
           <Bell className="w-5 h-5" />
           {unreadNotifCount > 0 && (
-            <span className="absolute top-1 right-1 min-w-4 h-4 px-1 bg-[#FF6B4A] text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white">
+            <span className="absolute top-1 right-1 min-w-4 h-4 px-1 bg-[#163A2E] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
               {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
             </span>
           )}
         </button>
 
-        {/* Cart Drawer Trigger Button (Student mode) */}
+        {/* Student Cart */}
         {activeRole === 'student' && (
           <button
             type="button"
             onClick={onOpenCart}
-            className="relative flex items-center gap-2 px-3.5 py-2 bg-[#14251F] text-white rounded-xl font-bold text-xs hover:bg-[#14251F]/90 transition-all shadow-xs"
+            className="flex items-center gap-2 px-3.5 py-2 bg-[#163A2E] hover:bg-[#1E4D3D] text-white rounded-xl font-semibold text-sm transition-colors"
           >
-            <ShoppingBag className="w-4 h-4 text-[#C8F169]" />
+            <ShoppingBag className="w-4 h-4" />
             <span className="hidden sm:inline">
-              {totalCartCount > 0 ? `₹${cartSubtotal}` : 'Cart'}
+              {totalCartCount > 0 ? `Cart • ₹${cartSubtotal}` : 'Cart'}
             </span>
             {totalCartCount > 0 && (
-              <span className="px-1.5 py-0.5 bg-[#C8F169] text-[#14251F] text-[10px] leading-none font-extrabold rounded-full">
+              <span className="px-1.5 py-0.5 bg-white/20 text-white text-xs leading-none font-bold rounded-md">
                 {totalCartCount}
               </span>
             )}
           </button>
         )}
+
+        {/* Mobile Sign out */}
+        <button
+          type="button"
+          onClick={logout}
+          className="md:hidden p-2 text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors"
+          aria-label="Sign out"
+          title="Sign out"
+        >
+          <LogOut className="w-5 h-5" />
+        </button>
       </div>
     </header>
   );

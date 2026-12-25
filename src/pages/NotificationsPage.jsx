@@ -1,34 +1,26 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/useApp';
 import Card from '../components/common/Card';
-import {
-  Bell,
-  CheckCheck,
-  Info,
-  Sparkles,
-  AlertTriangle,
-  Trash2,
-  ArrowRight
-} from 'lucide-react';
+import { Bell, CheckCheck, Info, CheckCircle2, AlertTriangle, Trash2 } from 'lucide-react';
 
 const NOTIF_FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'unread', label: 'Unread' },
-  { id: 'success', label: 'Ready & Placed' },
+  { id: 'success', label: 'Updates' },
   { id: 'warning', label: 'Alerts' }
 ];
 
 export default function NotificationsPage() {
   const {
     notifications,
-    orders,
+    userOrders,
     markNotificationRead,
     markAllNotificationsRead,
     deleteNotification,
     clearAllNotifications,
     unreadNotifCount,
+    activeRole,
     setActiveOrderId,
-    setActiveRole,
     setActiveTab
   } = useApp();
 
@@ -50,21 +42,19 @@ export default function NotificationsPage() {
 
   const handleOpenNotif = (notif) => {
     markNotificationRead(notif.id);
-    if (notif.orderId && orders.some((o) => o.id === notif.orderId)) {
+    if (notif.orderId && userOrders.some((o) => o.id === notif.orderId)) {
       setActiveOrderId(notif.orderId);
-      setActiveRole('student');
-      setActiveTab('my-orders');
+      setActiveTab(activeRole === 'staff' ? 'staff' : 'my-orders');
     }
   };
 
   return (
-    <div className="space-y-6 pb-8 animate-fade-in max-w-4xl mx-auto">
-      {/* Header */}
+    <div className="space-y-6 animate-fade-in max-w-3xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-[#14251F]">In-App Notifications</h1>
-          <p className="text-xs text-slate-500">
-            Real-time updates regarding token status, queue movements, and canteen alerts.
+          <h1 className="text-2xl font-bold text-slate-900">Notifications</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Updates about your orders and the queue.
           </p>
         </div>
 
@@ -73,36 +63,35 @@ export default function NotificationsPage() {
             <button
               type="button"
               onClick={markAllNotificationsRead}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-[#14251F] text-white hover:bg-[#14251F]/90 text-xs font-bold rounded-xl transition-all shadow-xs"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-[#163A2E] hover:bg-[#1E4D3D] text-white text-sm font-medium rounded-xl"
             >
-              <CheckCheck className="w-4 h-4 text-[#C8F169]" />
-              <span>Mark All Read</span>
+              <CheckCheck className="w-4 h-4" />
+              <span>Mark all read</span>
             </button>
           )}
           {notifications.length > 0 && (
             <button
               type="button"
               onClick={clearAllNotifications}
-              className="flex items-center gap-1.5 px-3 py-2 bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 text-xs font-bold rounded-xl transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-red-50 text-slate-600 hover:text-red-700 border border-slate-200 text-sm font-medium rounded-xl"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Clear All</span>
+              <Trash2 className="w-4 h-4" />
+              <span>Clear</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Filters */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         {NOTIF_FILTERS.map((f) => (
           <button
             type="button"
             key={f.id}
             onClick={() => setFilter(f.id)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+            className={`px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap border transition-colors ${
               filter === f.id
-                ? 'bg-[#14251F] text-[#C8F169]'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                ? 'bg-[#163A2E] text-white border-[#163A2E]'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
             {f.label}
@@ -111,15 +100,14 @@ export default function NotificationsPage() {
         ))}
       </div>
 
-      {/* Notifications List */}
       {filteredNotifs.length === 0 ? (
-        <Card className="p-12 text-center space-y-2 bg-white">
-          <Bell className="w-10 h-10 text-slate-300 mx-auto" />
-          <h3 className="font-bold text-[#14251F]">
-            {notifications.length === 0 ? 'No Notifications Yet' : 'Nothing in this filter'}
+        <Card className="p-12 text-center space-y-2">
+          <Bell className="w-9 h-9 text-slate-300 mx-auto" />
+          <h3 className="text-base font-semibold text-slate-900">
+            No notifications
           </h3>
-          <p className="text-xs text-slate-500">
-            You will receive live notifications whenever an order status changes.
+          <p className="text-sm text-slate-500">
+            Order updates will appear here.
           </p>
         </Card>
       ) : (
@@ -128,28 +116,28 @@ export default function NotificationsPage() {
             const isSuccess = notif.type === 'success';
             const isWarning = notif.type === 'warning';
             const canOpenOrder =
-              notif.orderId && orders.some((o) => o.id === notif.orderId);
+              notif.orderId && userOrders.some((o) => o.id === notif.orderId);
 
             return (
               <Card
                 key={notif.id}
                 hoverable={canOpenOrder}
                 onClick={() => handleOpenNotif(notif)}
-                className={`p-4 transition-all flex items-start gap-4 ${
-                  !notif.read ? 'bg-emerald-50/40 border-emerald-200' : 'bg-white opacity-85'
+                className={`p-4 flex items-start gap-4 ${
+                  !notif.read ? 'border-[#163A2E]/25 bg-[#E8F2ED]/25' : ''
                 }`}
               >
                 <div
-                  className={`p-2.5 rounded-2xl shrink-0 ${
+                  className={`p-2 rounded-xl shrink-0 ${
                     isSuccess
-                      ? 'bg-[#C8F169] text-[#14251F]'
+                      ? 'bg-emerald-50 text-emerald-700'
                       : isWarning
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-emerald-100 text-emerald-800'
+                      ? 'bg-amber-50 text-amber-700'
+                      : 'bg-slate-100 text-slate-600'
                   }`}
                 >
                   {isSuccess ? (
-                    <Sparkles className="w-5 h-5" />
+                    <CheckCircle2 className="w-5 h-5" />
                   ) : isWarning ? (
                     <AlertTriangle className="w-5 h-5" />
                   ) : (
@@ -157,46 +145,34 @@ export default function NotificationsPage() {
                   )}
                 </div>
 
-                <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-sm text-[#14251F] truncate">
+                    <h4 className="font-semibold text-sm text-slate-900 truncate">
                       {notif.title}
                     </h4>
-                    <span className="text-[10px] text-slate-400 font-medium shrink-0">
+                    <span className="text-xs text-slate-400 shrink-0">
                       {new Date(notif.timestamp).toLocaleTimeString([], {
                         hour: '2-digit',
                         minute: '2-digit'
                       })}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">{notif.message}</p>
-                  {canOpenOrder && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 pt-0.5">
-                      <span>Track token</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </span>
-                  )}
+                  <p className="text-sm text-slate-600 mt-0.5 leading-relaxed">
+                    {notif.message}
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {!notif.read && (
-                    <span
-                      className="w-2 h-2 rounded-full bg-emerald-600"
-                      title="Unread"
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteNotification(notif.id);
-                    }}
-                    aria-label="Delete notification"
-                    className="p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteNotification(notif.id);
+                  }}
+                  aria-label="Delete notification"
+                  className="p-1.5 text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-lg shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </Card>
             );
           })}

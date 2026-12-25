@@ -5,20 +5,11 @@ import StatusTimeline from '../components/queue/StatusTimeline';
 import Card from '../components/common/Card';
 import Badge from '../components/common/Badge';
 import ConfirmModal from '../components/common/ConfirmModal';
-import {
-  Receipt,
-  Sparkles,
-  Ban,
-  MapPin,
-  UtensilsCrossed,
-  RotateCcw
-} from 'lucide-react';
+import { Receipt, Ban, RotateCcw, ArrowRight } from 'lucide-react';
 
 const HISTORY_FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'active', label: 'Active' },
-  { id: 'online', label: 'Online' },
-  { id: 'walk-in', label: 'Walk-in' },
   { id: 'completed', label: 'Completed' },
   { id: 'cancelled', label: 'Cancelled' }
 ];
@@ -26,6 +17,7 @@ const HISTORY_FILTERS = [
 export default function OrderTrackerPage({ onOpenCart }) {
   const {
     orders,
+    userOrders,
     activeOrder,
     setActiveOrderId,
     kitchenSlots,
@@ -39,7 +31,7 @@ export default function OrderTrackerPage({ onOpenCart }) {
 
   const metrics = calculateQueueMetrics(orders, activeOrder?.id, kitchenSlots);
 
-  const filteredHistory = sortOrdersNewest(orders).filter((ord) => {
+  const filteredHistory = sortOrdersNewest(userOrders).filter((ord) => {
     switch (historyFilter) {
       case 'active':
         return (
@@ -47,10 +39,6 @@ export default function OrderTrackerPage({ onOpenCart }) {
           ord.status === 'preparing' ||
           ord.status === 'ready'
         );
-      case 'online':
-        return (ord.source || 'online') === 'online';
-      case 'walk-in':
-        return ord.source === 'walk-in';
       case 'completed':
         return ord.status === 'completed';
       case 'cancelled':
@@ -69,85 +57,58 @@ export default function OrderTrackerPage({ onOpenCart }) {
   };
 
   return (
-    <div className="space-y-8 pb-8 animate-fade-in">
-      {/* Header */}
+    <div className="space-y-8 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-black text-[#14251F]">My Order Tracker</h1>
-        <p className="text-xs text-slate-500">
-          Track token progress, live queue position, and pickup readiness in real time.
+        <h1 className="text-2xl font-bold text-slate-900">My Orders</h1>
+        <p className="text-sm text-slate-500 mt-0.5">
+          Track your active order and view past receipts.
         </p>
       </div>
 
-      {/* Main Active Order Card */}
       {!activeOrder ? (
-        <Card className="p-12 text-center space-y-4 bg-white">
-          <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-            <Receipt className="w-8 h-8" />
+        <Card className="p-12 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+            <Receipt className="w-7 h-7" />
           </div>
-          <h3 className="text-lg font-bold text-[#14251F]">No Order Selected</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Place an order from the canteen menu or select any token from the history below to inspect its live progress.
-          </p>
+          <div className="space-y-1">
+            <h3 className="text-lg font-semibold text-slate-900">No orders yet</h3>
+            <p className="text-sm text-slate-500 max-w-sm mx-auto">
+              Place your first order from the menu to get a pickup token and live updates.
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => setActiveTab('menu')}
-            className="px-5 py-2.5 bg-[#14251F] text-white hover:bg-[#14251F]/90 font-bold text-xs rounded-xl inline-flex items-center gap-2"
+            className="px-5 py-2.5 bg-[#163A2E] hover:bg-[#1E4D3D] text-white font-semibold text-sm rounded-xl inline-flex items-center gap-2"
           >
-            <UtensilsCrossed className="w-4 h-4 text-[#C8F169]" />
-            <span>Browse Menu & Order</span>
+            <span>Browse Menu</span>
+            <ArrowRight className="w-4 h-4" />
           </button>
         </Card>
       ) : (
         <div className="space-y-6">
-          {/* READY FOR PICKUP BANNER */}
           {activeOrder.status === 'ready' && (
-            <div className="p-6 bg-[#C8F169] text-[#14251F] rounded-3xl border-2 border-emerald-500 shadow-xl space-y-3 animate-ready-glow">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-6 h-6 text-[#14251F] animate-bounce" />
-                  <span className="text-sm font-extrabold uppercase tracking-wider">
-                    Order Ready for Pickup!
-                  </span>
-                </div>
-                <Badge variant="primary" size="md">
-                  Counter 1
-                </Badge>
+            <Card className="p-6 bg-[#E8F2ED] border-[#163A2E]/30 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold text-[#163A2E]">
+                  Ready for pickup at Counter 1
+                </p>
+                <p className="text-3xl font-extrabold text-[#163A2E] mt-1">
+                  {activeOrder.tokenNumber}
+                </p>
               </div>
-
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-3xl font-black">{activeOrder.tokenNumber}</h2>
-                  <p className="text-xs font-semibold text-emerald-950">
-                    Your food is freshly cooked and waiting at Counter 1. Show token to collect!
-                  </p>
-                </div>
-                <div className="w-12 h-12 rounded-full bg-[#14251F] text-white flex items-center justify-center shrink-0">
-                  <MapPin className="w-6 h-6 text-[#C8F169]" />
-                </div>
-              </div>
-            </div>
+              <Badge variant="ready" size="lg">
+                Collect now
+              </Badge>
+            </Card>
           )}
 
-          {/* Active Token Hero Card */}
-          <Card className="p-6 md:p-8 bg-white space-y-6 relative border-2 border-[#14251F]/10">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-6">
+          <Card className="p-6 sm:p-8 space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-6">
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                    Token Number
-                  </p>
-                  <span
-                    className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md ${
-                      activeOrder.source === 'walk-in'
-                        ? 'bg-[#FF6B4A] text-white'
-                        : 'bg-emerald-100 text-emerald-800'
-                    }`}
-                  >
-                    {activeOrder.source === 'walk-in' ? 'Counter Walk-in' : 'Online App'}
-                  </span>
-                </div>
+                <p className="text-xs font-medium text-slate-500">Order token</p>
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-4xl md:text-5xl font-black text-[#14251F] tracking-tight">
+                  <span className="text-3xl sm:text-4xl font-extrabold text-slate-900">
                     {activeOrder.tokenNumber}
                   </span>
                   <Badge
@@ -162,103 +123,93 @@ export default function OrderTrackerPage({ onOpenCart }) {
                         ? 'rose'
                         : 'amber'
                     }
-                    size="lg"
+                    size="md"
                   >
-                    {activeOrder.status.toUpperCase()}
+                    {activeOrder.status === 'placed'
+                      ? 'Placed'
+                      : activeOrder.status === 'preparing'
+                      ? 'Preparing'
+                      : activeOrder.status === 'ready'
+                      ? 'Ready'
+                      : activeOrder.status === 'completed'
+                      ? 'Picked up'
+                      : 'Cancelled'}
                   </Badge>
                 </div>
-                <p className="text-xs text-slate-500 font-medium">
-                  {activeOrder.customerName} • Placed at{' '}
+                <p className="text-sm text-slate-500">
+                  Placed at{' '}
                   {new Date(activeOrder.createdAt).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit'
                   })}
-                  {activeOrder.paymentMethod ? ` • ${activeOrder.paymentMethod}` : ''}
+                  {activeOrder.paymentMethod ? ` · ${activeOrder.paymentMethod}` : ''}
                 </p>
               </div>
 
-              {/* Stats pill */}
-              <div className="flex gap-4 bg-[#F7F8F5] p-3 rounded-2xl border border-slate-200">
-                <div className="text-center px-2">
-                  <p className="text-[10px] text-slate-500 font-bold uppercase">
-                    Queue Position
-                  </p>
-                  <p className="text-lg font-black text-[#14251F]">
+              <div className="flex gap-6 bg-[#F6F7F4] px-5 py-3 rounded-xl">
+                <div>
+                  <p className="text-xs text-slate-500">Position</p>
+                  <p className="text-xl font-bold text-slate-900">
                     {metrics.queuePosition > 0 ? `#${metrics.queuePosition}` : '—'}
                   </p>
                 </div>
                 <div className="w-px bg-slate-200" />
-                <div className="text-center px-2">
-                  <p className="text-[10px] text-slate-500 font-bold uppercase">
-                    Live Est. Wait
-                  </p>
-                  <p className="text-lg font-black text-emerald-700">
+                <div>
+                  <p className="text-xs text-slate-500">Est. wait</p>
+                  <p className="text-xl font-bold text-[#163A2E]">
                     {activeOrder.status === 'ready'
-                      ? 'Ready!'
+                      ? 'Ready'
                       : activeOrder.status === 'completed' ||
                         activeOrder.status === 'cancelled'
                       ? '—'
-                      : `~${metrics.estimatedWaitMinutes}m`}
+                      : `~${metrics.estimatedWaitMinutes} min`}
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Stepper Progress */}
-            <div className="py-2">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-                Preparation Progress
-              </h3>
-              <StatusTimeline status={activeOrder.status} order={activeOrder} />
-            </div>
+            <StatusTimeline status={activeOrder.status} order={activeOrder} />
 
-            {/* Items Summary */}
-            <div className="border-t border-slate-100 pt-4 space-y-3">
-              <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                Order Items Summary
-              </h4>
+            <div className="border-t border-slate-100 pt-5 space-y-3">
+              <h3 className="text-sm font-semibold text-slate-900">Order items</h3>
 
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl text-sm">
                 {activeOrder.items.map((item) => (
                   <div
                     key={item.id}
-                    className="flex justify-between items-center text-xs p-2.5 bg-[#F7F8F5] rounded-xl"
+                    className="px-4 py-3 flex justify-between items-center text-slate-700"
                   >
-                    <span className="font-bold text-[#14251F]">
-                      {item.quantity}x {item.name}
+                    <span>
+                      {item.quantity} × {item.name}
                     </span>
-                    <span className="font-semibold text-slate-700">
+                    <span className="font-medium text-slate-900">
                       ₹{item.price * item.quantity}
                     </span>
                   </div>
                 ))}
+                <div className="px-4 py-3 flex justify-between items-center font-bold text-slate-900 bg-slate-50 rounded-b-xl">
+                  <span>Total</span>
+                  <span>₹{activeOrder.total}</span>
+                </div>
               </div>
 
               {activeOrder.notes && (
-                <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                  <strong>Instructions:</strong> {activeOrder.notes}
+                <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                  <strong>Note:</strong> {activeOrder.notes}
                 </p>
               )}
-
-              <div className="flex justify-between items-center text-sm font-bold text-[#14251F] border-t border-slate-200 pt-3">
-                <span>
-                  Total Amount {activeOrder.paymentMethod ? `(${activeOrder.paymentMethod})` : ''}
-                </span>
-                <span className="text-base font-black">₹{activeOrder.total}</span>
-              </div>
             </div>
 
-            {/* Actions */}
-            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
+            <div className="flex flex-wrap justify-end gap-3 pt-2">
               {(activeOrder.status === 'completed' ||
                 activeOrder.status === 'cancelled') && (
                 <button
                   type="button"
                   onClick={() => handleReorder(activeOrder)}
-                  className="px-4 py-2 bg-[#14251F] hover:bg-[#14251F]/90 text-[#C8F169] font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all"
+                  className="px-4 py-2.5 bg-[#163A2E] hover:bg-[#1E4D3D] text-white font-semibold text-sm rounded-xl flex items-center gap-2"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Order Again</span>
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Order again</span>
                 </button>
               )}
 
@@ -266,10 +217,10 @@ export default function OrderTrackerPage({ onOpenCart }) {
                 <button
                   type="button"
                   onClick={() => setCancelTarget(activeOrder)}
-                  className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs rounded-xl flex items-center gap-1.5 border border-rose-200 transition-all"
+                  className="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-sm rounded-xl flex items-center gap-2 border border-red-200"
                 >
                   <Ban className="w-4 h-4" />
-                  <span>Cancel Order</span>
+                  <span>Cancel order</span>
                 </button>
               )}
             </div>
@@ -277,105 +228,102 @@ export default function OrderTrackerPage({ onOpenCart }) {
         </div>
       )}
 
-      {/* Shared Queue Orders History List */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-[#14251F]">
-            Order History ({filteredHistory.length})
-          </h2>
+      {userOrders.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-slate-900">
+              Order history ({filteredHistory.length})
+            </h2>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {HISTORY_FILTERS.map((f) => (
-              <button
-                type="button"
-                key={f.id}
-                onClick={() => setHistoryFilter(f.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                  historyFilter === f.id
-                    ? 'bg-[#14251F] text-[#C8F169]'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {filteredHistory.length === 0 ? (
-          <Card className="p-10 text-center text-xs text-slate-500 bg-white">
-            No orders match this filter yet.
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 gap-3">
-            {filteredHistory.map((ord) => {
-              const isSelected = activeOrder?.id === ord.id;
-              return (
-                <Card
-                  key={ord.id}
-                  onClick={() => setActiveOrderId(ord.id)}
-                  hoverable
-                  className={`p-4 flex flex-wrap items-center justify-between gap-3 ${
-                    isSelected ? 'border-[#14251F] ring-2 ring-[#14251F]/15 bg-emerald-50/20' : ''
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              {HISTORY_FILTERS.map((f) => (
+                <button
+                  type="button"
+                  key={f.id}
+                  onClick={() => setHistoryFilter(f.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-sm font-medium whitespace-nowrap border transition-colors ${
+                    historyFilter === f.id
+                      ? 'bg-[#163A2E] text-white border-[#163A2E]'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="px-3 py-1.5 bg-[#14251F] text-[#C8F169] font-black text-sm rounded-lg shrink-0">
-                      {ord.tokenNumber}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-[#14251F] truncate">
-                          {ord.items.map((i) => `${i.quantity}x ${i.name}`).join(', ')}
-                        </h4>
-                        <span
-                          className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded shrink-0 ${
-                            ord.source === 'walk-in'
-                              ? 'bg-[#FF6B4A]/15 text-[#E04824]'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {ord.source === 'walk-in' ? 'Walk-in' : 'Online'}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-medium truncate">
-                        {new Date(ord.createdAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}{' '}
-                        • {ord.customerName}
-                        {ord.paymentMethod ? ` • ${ord.paymentMethod}` : ''}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <Badge
-                      variant={
-                        ord.status === 'ready'
-                          ? 'ready'
-                          : ord.status === 'preparing'
-                          ? 'green'
-                          : ord.status === 'completed'
-                          ? 'primary'
-                          : ord.status === 'cancelled'
-                          ? 'rose'
-                          : 'amber'
-                      }
-                      size="sm"
-                    >
-                      {ord.status.toUpperCase()}
-                    </Badge>
-                    <span className="font-extrabold text-sm text-[#14251F]">
-                      ₹{ord.total}
-                    </span>
-                  </div>
-                </Card>
-              );
-            })}
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
-      </div>
+
+          {filteredHistory.length === 0 ? (
+            <Card className="p-8 text-center text-sm text-slate-500">
+              No orders in this filter.
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {filteredHistory.map((ord) => {
+                const isSelected = activeOrder?.id === ord.id;
+                return (
+                  <Card
+                    key={ord.id}
+                    onClick={() => setActiveOrderId(ord.id)}
+                    hoverable
+                    className={`p-4 flex flex-wrap items-center justify-between gap-4 ${
+                      isSelected ? 'border-[#163A2E] bg-[#E8F2ED]/25' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <span className="px-3 py-1.5 bg-slate-100 text-slate-900 font-bold text-sm rounded-lg shrink-0">
+                        {ord.tokenNumber}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-slate-900 truncate">
+                          {ord.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {new Date(ord.createdAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                          {ord.paymentMethod ? ` · ${ord.paymentMethod}` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <Badge
+                        variant={
+                          ord.status === 'ready'
+                            ? 'ready'
+                            : ord.status === 'preparing'
+                            ? 'green'
+                            : ord.status === 'completed'
+                            ? 'default'
+                            : ord.status === 'cancelled'
+                            ? 'rose'
+                            : 'amber'
+                        }
+                        size="sm"
+                      >
+                        {ord.status === 'placed'
+                          ? 'Placed'
+                          : ord.status === 'preparing'
+                          ? 'Preparing'
+                          : ord.status === 'ready'
+                          ? 'Ready'
+                          : ord.status === 'completed'
+                          ? 'Picked up'
+                          : 'Cancelled'}
+                      </Badge>
+                      <span className="font-bold text-sm text-slate-900">
+                        ₹{ord.total}
+                      </span>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       <ConfirmModal
         isOpen={Boolean(cancelTarget)}
@@ -383,9 +331,9 @@ export default function OrderTrackerPage({ onOpenCart }) {
         onConfirm={() => {
           if (cancelTarget) cancelOrder(cancelTarget.id);
         }}
-        title="Cancel Order?"
-        message={`Cancel token ${cancelTarget?.tokenNumber}? This order will be removed from the active kitchen queue.`}
-        confirmLabel="Yes, Cancel Order"
+        title="Cancel order?"
+        message={`Cancel token ${cancelTarget?.tokenNumber}? This removes it from the kitchen queue.`}
+        confirmLabel="Cancel order"
         variant="danger"
       />
     </div>

@@ -14,37 +14,55 @@ import {
   getStoredCart,
   saveStoredCart,
   getStoredMenuItems,
-  saveStoredMenuItems,
-  resetDemoData
+  saveStoredMenuItems
 } from '../utils/storage';
+import {
+  AUTH_KEYS,
+  getStoredUsers,
+  saveStoredUsers,
+  getStoredSession,
+  saveStoredSession,
+  hashPassword,
+  toPublicUser
+} from '../utils/auth';
 import { calculateQueueMetrics, getMaxPrepTime } from '../utils/queuePredictor';
 
-function findDefaultActiveOrderId(orders) {
-  const storedActiveId = getStoredActiveOrderId();
-  if (storedActiveId && orders.some((o) => o.id === storedActiveId)) {
-    return storedActiveId;
+function pickInitialActiveOrderId(orders, user) {
+  if (!user) return null;
+  const storedId = getStoredActiveOrderId();
+  if (
+    storedId &&
+    orders.some((o) => o.id === storedId && (user.role === 'staff' || o.userId === user.id))
+  ) {
+    return storedId;
   }
-  const firstActive = orders.find(
-    (o) => o.status === 'ready' || o.status === 'preparing' || o.status === 'placed'
+  const ownActive = orders.find(
+    (o) =>
+      o.userId === user.id &&
+      (o.status === 'ready' || o.status === 'preparing' || o.status === 'placed')
   );
-  return firstActive ? firstActive.id : null;
+  return ownActive ? ownActive.id : null;
 }
 
 export function AppProvider({ children }) {
+  const [currentUser, setCurrentUser] = useState(() => getStoredSession());
   const [orders, setOrders] = useState(() => getStoredOrders());
   const [menuItems, setMenuItems] = useState(() => getStoredMenuItems());
   const [cart, setCart] = useState(() => getStoredCart());
-  const [activeRole, setActiveRole] = useState('student'); // 'student' | 'staff'
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(() => {
+    const session = getStoredSession();
+    return session?.role === 'staff' ? 'staff' : 'overview';
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [notifications, setNotifications] = useState(() => getStoredNotifications());
   const [kitchenSlots, setKitchenSlotsState] = useState(() => getKitchenSlots());
   const [activeOrderId, setActiveOrderId] = useState(() =>
-    findDefaultActiveOrderId(getStoredOrders())
+    pickInitialActiveOrderId(getStoredOrders(), getStoredSession())
   );
   const [toasts, setToasts] = useState([]);
 
   const toastTimersRef = useRef({});
+  const activeRole = currentUser?.role || 'student';
 
   // Sync state to localStorage
   useEffect(() => {
@@ -67,7 +85,7 @@ export function AppProvider({ children }) {
     saveStoredMenuItems(menuItems);
   }, [menuItems]);
 
-  // Real-time cross-tab sync via localStorage events
+  // Real-time cross-tab sync
   useEffect(() => {
     const handleStorage = (e) => {
       if (e.key === STORAGE_KEYS.ORDERS) {
@@ -80,6 +98,10 @@ export function AppProvider({ children }) {
         setMenuItems(getStoredMenuItems());
       } else if (e.key === STORAGE_KEYS.CART) {
         setCart(getStoredCart());
+      } else if (e.key === AUTH_KEYS.SESSION) {
+        const nextSession = getStoredSession();
+        setCurrentUser(nextSession);
+        setActiveTab(nextSession?.role === 'staff' ? 'staff' : 'overview');
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -105,13 +127,101 @@ export function AppProvider({ children }) {
   const showToast = useCallback(
     (title, message = '', type = 'info', action = null) => {
       const id = `toast-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-      setToasts((prev) => [{ id, title, message, type, action }, ...prev].slice(0, 4));
+      setToasts((prev) => [{ id, title, message, type, action }, ...prev].slice(0, 3));
       toastTimersRef.current[id] = setTimeout(() => {
         dismissToast(id);
-      }, 4200);
+      }, 3800);
     },
     [dismissToast]
   );
+
+  // Auth Actions
+  const register = useCallback(
+    async ({ name, email, password, role = 'student', campusId = '' }) => {
+      const cleanName = name.trim();
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanCampusId = campusId.trim();
+
+      if (cleanName.length < 2) {
+        return { ok: false, error: 'Please enter your full name.' };
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return { ok: false, error: 'Please enter a valid email address.' };
+      }
+      if (password.length < 6) {
+        return { ok: false, error: 'Password must be at least 6 characters.' };
+      }
+
+      const users = getStoredUsers();
+      if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+        return { ok: false, error: 'An account with this email already exists. Try signing in.' };
+      }
+
+      const passwordHash = await hashPassword(password);
+      const newUser = {
+        id: `usr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        name: cleanName,
+        email: cleanEmail,
+        role: role === 'staff' ? 'staff' : 'student',
+        campusId: cleanCampusId,
+        passwordHash,
+        createdAt: new Date().toISOString()
+      };
+
+      saveStoredUsers([...users, newUser]);
+
+      const sessionUser = toPublicUser(newUser);
+      saveStoredSession(sessionUser);
+      setCurrentUser(sessionUser);
+      setSearchQuery('');
+      setActiveOrderId(null);
+      setActiveTab(sessionUser.role === 'staff' ? 'staff' : 'overview');
+      showToast(`Welcome, ${sessionUser.name}!`, 'Your account is ready.', 'success');
+
+      return { ok: true, user: sessionUser };
+    },
+    [showToast]
+  );
+
+  const login = useCallback(
+    async ({ email, password }) => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !password) {
+        return { ok: false, error: 'Please enter both your email and password.' };
+      }
+
+      const users = getStoredUsers();
+      const match = users.find((u) => u.email.toLowerCase() === cleanEmail);
+      if (!match) {
+        return { ok: false, error: 'No account found for this email. Please create an account.' };
+      }
+
+      const passwordHash = await hashPassword(password);
+      if (match.passwordHash !== passwordHash) {
+        return { ok: false, error: 'Incorrect password. Please try again.' };
+      }
+
+      const sessionUser = toPublicUser(match);
+      saveStoredSession(sessionUser);
+      setCurrentUser(sessionUser);
+      setSearchQuery('');
+      setActiveOrderId(pickInitialActiveOrderId(orders, sessionUser));
+      setActiveTab(sessionUser.role === 'staff' ? 'staff' : 'overview');
+      showToast(`Welcome back, ${sessionUser.name}`, '', 'success');
+
+      return { ok: true, user: sessionUser };
+    },
+    [orders, showToast]
+  );
+
+  const logout = useCallback(() => {
+    saveStoredSession(null);
+    setCurrentUser(null);
+    setActiveOrderId(null);
+    setSearchQuery('');
+    setCart([]);
+    setActiveTab('overview');
+  }, []);
 
   const setKitchenSlots = useCallback((newSlots) => {
     const clamped = Math.min(8, Math.max(1, Number(newSlots) || 3));
@@ -160,8 +270,8 @@ export function AppProvider({ children }) {
         prev.map((item) => (item.id === itemId ? { ...item, available: nextAvail } : item))
       );
       showToast(
-        nextAvail ? `${target.name} back in stock` : `${target.name} marked Sold Out`,
-        nextAvail ? 'Students can now order this item.' : 'Temporarily hidden from checkout.',
+        nextAvail ? `${target.name} is back in stock` : `${target.name} marked sold out`,
+        '',
         nextAvail ? 'success' : 'warning'
       );
     },
@@ -178,7 +288,7 @@ export function AppProvider({ children }) {
         isVeg: true,
         prepTimeMinutes: Math.max(1, Number(newItem.prepTimeMinutes) || 5),
         description:
-          newItem.description?.trim() || 'Freshly prepared canteen special made to order.',
+          newItem.description?.trim() || 'Freshly prepared canteen dish made to order.',
         image:
           newItem.image?.trim() ||
           'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=600',
@@ -186,7 +296,7 @@ export function AppProvider({ children }) {
         available: true
       };
       setMenuItems((prev) => [item, ...prev]);
-      showToast('Menu item added', `${item.name} (₹${item.price}) is now live.`, 'success');
+      showToast('Item added', `${item.name} is now live on the menu.`, 'success');
       return item;
     },
     [showToast]
@@ -197,7 +307,7 @@ export function AppProvider({ children }) {
     (item, qty = 1) => {
       const liveItem = menuItems.find((m) => m.id === item.id);
       if (liveItem && liveItem.available === false) {
-        showToast('Item Sold Out', `${item.name} is currently unavailable.`, 'warning');
+        showToast('Currently sold out', `${item.name} is unavailable right now.`, 'warning');
         return;
       }
       const addQty = Math.max(1, Number(qty) || 1);
@@ -261,13 +371,9 @@ export function AppProvider({ children }) {
       });
 
       if (skipped.length > 0) {
-        showToast(
-          'Some items unavailable',
-          `Skipped sold-out: ${skipped.join(', ')}`,
-          'warning'
-        );
+        showToast('Some items unavailable', `Skipped: ${skipped.join(', ')}`, 'warning');
       } else if (added > 0) {
-        showToast('Added to cart', `${added} item(s) added from past order.`, 'success');
+        showToast('Added to cart', `${added} item(s) added.`, 'success');
       }
 
       return { added, skipped };
@@ -295,11 +401,7 @@ export function AppProvider({ children }) {
 
   const clearCart = useCallback(() => setCart([]), []);
 
-  /**
-   * Central Shared Order Creation Logic
-   * Both Online Checkout and Staff Walk-in Entry use this exact function.
-   * Uses ONE common token sequence (generateNextToken()) and feeds ONE kitchen queue.
-   */
+  // Shared Order Creation (Online & Walk-in use the same token sequence and FIFO queue)
   const createOrder = useCallback(
     ({
       items,
@@ -318,9 +420,11 @@ export function AppProvider({ children }) {
       const newOrder = {
         id: `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         tokenNumber: token,
+        userId: source === 'online' ? currentUser?.id || null : null,
         source,
         customerName:
-          customerName?.trim() || (source === 'walk-in' ? 'Walk-in Customer' : 'Alex Student'),
+          customerName?.trim() ||
+          (source === 'walk-in' ? 'Walk-in Guest' : currentUser?.name || 'Student'),
         items: items.map((item) => ({
           id: item.id,
           name: item.name,
@@ -343,17 +447,17 @@ export function AppProvider({ children }) {
         setActiveOrderId(newOrder.id);
         setCart([]);
         addNotification(
-          'Online Order Placed',
-          `Shared Token ${token} issued (${paymentMethod}). Est. wait: ~${newOrder.estimatedWaitMinutes} mins.`,
+          `Order ${token} placed`,
+          `Estimated wait ~${newOrder.estimatedWaitMinutes} mins (${paymentMethod}).`,
           'success',
           newOrder.id
         );
         showToast(
-          `Token ${token} Generated!`,
-          `Est. wait ~${newOrder.estimatedWaitMinutes} mins • ${paymentMethod}`,
+          `Token ${token} confirmed`,
+          `Est. wait ~${newOrder.estimatedWaitMinutes} mins`,
           'success',
           {
-            label: 'Track',
+            label: 'Track order',
             onClick: () => {
               setActiveOrderId(newOrder.id);
               setActiveTab('my-orders');
@@ -362,43 +466,34 @@ export function AppProvider({ children }) {
         );
       } else {
         addNotification(
-          'Walk-in Counter Order Added',
-          `Staff created Walk-in Token ${token} (${paymentMethod}). Added to shared kitchen queue.`,
+          `Walk-in ${token} added`,
+          `Counter order added to the kitchen queue (${paymentMethod}).`,
           'info',
           newOrder.id
         );
-        showToast(
-          `Walk-in Token ${token} Added`,
-          `Queued in shared kitchen (${paymentMethod}).`,
-          'info'
-        );
+        showToast(`Walk-in token ${token} added`, `Payment: ${paymentMethod}`, 'info');
       }
 
       return newOrder;
     },
-    [orders, kitchenSlots, addNotification, showToast]
+    [orders, kitchenSlots, currentUser, addNotification, showToast]
   );
 
   const placeOrder = useCallback(
-    (customerNotes = '', customerName = 'Alex Student', paymentMethod = 'UPI') => {
+    (customerNotes = '', customerName = '', paymentMethod = 'UPI') => {
       return createOrder({
         items: cart,
-        customerName,
+        customerName: customerName || currentUser?.name || 'Student',
         source: 'online',
         notes: customerNotes,
         paymentMethod
       });
     },
-    [cart, createOrder]
+    [cart, currentUser, createOrder]
   );
 
   const createWalkInOrder = useCallback(
-    (
-      walkInItems,
-      customerName = 'Counter Walk-in',
-      notes = '',
-      paymentMethod = 'Cash'
-    ) => {
+    (walkInItems, customerName = 'Walk-in Guest', notes = '', paymentMethod = 'Cash') => {
       return createOrder({
         items: walkInItems,
         customerName,
@@ -410,14 +505,12 @@ export function AppProvider({ children }) {
     [createOrder]
   );
 
-  // Staff action: Update order status (no stale closure mutations!)
   const updateOrderStatus = useCallback(
     (orderId, newStatus) => {
       const targetOrder = orders.find((o) => o.id === orderId);
       if (!targetOrder || targetOrder.status === newStatus) return;
 
       const updatedToken = targetOrder.tokenNumber;
-      const orderSource = targetOrder.source || 'online';
       const nowIso = new Date().toISOString();
 
       const timestampField =
@@ -438,52 +531,26 @@ export function AppProvider({ children }) {
       );
 
       if (newStatus === 'placed') {
-        addNotification(
-          'Order Moved Back to Pending',
-          `Token ${updatedToken} was returned to pending queue.`,
-          'info',
-          orderId
-        );
-        showToast(`${updatedToken} → Pending`, 'Returned to queue.', 'info');
+        addNotification(`${updatedToken} moved to pending`, 'Returned to the waiting queue.', 'info', orderId);
+        showToast(`${updatedToken} returned to pending`, '', 'info');
       } else if (newStatus === 'preparing') {
-        addNotification(
-          'Order Preparing',
-          `Token ${updatedToken} (${orderSource.toUpperCase()}) is now being prepared in the kitchen.`,
-          'info',
-          orderId
-        );
-        showToast(`${updatedToken} Preparing`, 'Kitchen started preparing this order.', 'info');
+        addNotification(`${updatedToken} is being prepared`, 'Kitchen has started making this order.', 'info', orderId);
+        showToast(`${updatedToken} preparing`, '', 'info');
       } else if (newStatus === 'ready') {
-        addNotification(
-          'Ready for Pickup!',
-          `Token ${updatedToken} (${orderSource.toUpperCase()}) is READY at Counter 1!`,
-          'success',
-          orderId
-        );
-        showToast(
-          `${updatedToken} Ready for Pickup!`,
-          'Collect at Counter 1 right away.',
-          'success',
-          {
-            label: 'View',
-            onClick: () => {
-              setActiveOrderId(orderId);
-              setActiveRole('student');
-              setActiveTab('my-orders');
-            }
+        addNotification(`${updatedToken} is ready`, 'Ready for pickup at Counter 1.', 'success', orderId);
+        showToast(`${updatedToken} ready for pickup`, 'Counter 1', 'success', {
+          label: 'View',
+          onClick: () => {
+            setActiveOrderId(orderId);
+            setActiveTab(activeRole === 'staff' ? 'staff' : 'my-orders');
           }
-        );
+        });
       } else if (newStatus === 'completed') {
-        addNotification(
-          'Order Completed',
-          `Token ${updatedToken} has been handed over at pickup counter.`,
-          'info',
-          orderId
-        );
-        showToast(`${updatedToken} Completed`, 'Handed over at pickup counter.', 'success');
+        addNotification(`${updatedToken} picked up`, 'Order completed.', 'info', orderId);
+        showToast(`${updatedToken} completed`, '', 'success');
       }
     },
-    [orders, addNotification, showToast]
+    [orders, activeRole, addNotification, showToast]
   );
 
   const cancelOrder = useCallback(
@@ -502,43 +569,40 @@ export function AppProvider({ children }) {
         )
       );
 
-      addNotification(
-        'Order Cancelled',
-        `Token ${cancelledToken} cancelled successfully.`,
-        'warning',
-        orderId
-      );
-      showToast(`Token ${cancelledToken} Cancelled`, 'Removed from kitchen queue.', 'warning');
+      addNotification(`${cancelledToken} cancelled`, 'Order was removed from the queue.', 'warning', orderId);
+      showToast(`Order ${cancelledToken} cancelled`, '', 'warning');
     },
     [orders, addNotification, showToast]
   );
 
-  const handleResetDemo = useCallback(() => {
-    const fresh = resetDemoData();
-    setOrders(fresh.orders);
-    setNotifications(fresh.notifications);
-    setKitchenSlotsState(fresh.kitchenSlots);
-    setMenuItems(fresh.menuItems);
-    setCart([]);
-    setSearchQuery('');
-    const nextActive = fresh.orders.find(
-      (o) => o.status === 'placed' || o.status === 'preparing' || o.status === 'ready'
-    );
-    setActiveOrderId(nextActive ? nextActive.id : null);
-    showToast('Demo Reset Complete', 'Shared queue restored to QB-030 sequence.', 'info');
-  }, [showToast]);
+  // Student sees their own orders in "My Orders"; staff can inspect any order
+  const userOrders =
+    activeRole === 'staff'
+      ? orders
+      : orders.filter((o) => currentUser && o.userId === currentUser.id);
 
-  const activeOrder = orders.find((o) => o.id === activeOrderId) || null;
+  const activeOrder =
+    userOrders.find((o) => o.id === activeOrderId) ||
+    userOrders.find(
+      (o) => o.status === 'ready' || o.status === 'preparing' || o.status === 'placed'
+    ) ||
+    null;
+
   const unreadNotifCount = notifications.filter((n) => !n.read).length;
 
   return (
     <AppContext.Provider
       value={{
+        currentUser,
+        isAuthenticated: Boolean(currentUser),
+        login,
+        register,
+        logout,
         orders,
+        userOrders,
         menuItems,
         cart,
         activeRole,
-        setActiveRole,
         activeTab,
         setActiveTab,
         searchQuery,
@@ -568,8 +632,7 @@ export function AppProvider({ children }) {
         markNotificationRead,
         markAllNotificationsRead,
         deleteNotification,
-        clearAllNotifications,
-        handleResetDemo
+        clearAllNotifications
       }}
     >
       {children}

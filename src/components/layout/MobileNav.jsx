@@ -5,15 +5,12 @@ import {
   UtensilsCrossed,
   Clock,
   Receipt,
+  Bell,
   ChefHat
 } from 'lucide-react';
 
 export default function MobileNav() {
-  const { activeTab, setActiveTab, setActiveRole, activeOrder, orders } = useApp();
-
-  const activeQueueCount = orders.filter(
-    (o) => o.status === 'placed' || o.status === 'preparing'
-  ).length;
+  const { activeTab, setActiveTab, activeRole, unreadNotifCount, activeOrder } = useApp();
 
   const hasLiveOrder =
     activeOrder &&
@@ -21,29 +18,22 @@ export default function MobileNav() {
       activeOrder.status === 'preparing' ||
       activeOrder.status === 'ready');
 
-  const navItems = [
-    { id: 'overview', label: 'Overview', icon: LayoutGrid, role: 'student' },
-    { id: 'menu', label: 'Menu', icon: UtensilsCrossed, role: 'student' },
-    {
-      id: 'live-queue',
-      label: 'Queue',
-      icon: Clock,
-      role: 'keep',
-      dot: activeQueueCount > 0
-    },
-    {
-      id: 'my-orders',
-      label: 'Orders',
-      icon: Receipt,
-      role: 'student',
-      dot: hasLiveOrder,
-      dotColor: activeOrder?.status === 'ready' ? 'bg-[#C8F169]' : 'bg-[#FF6B4A]'
-    },
-    { id: 'staff', label: 'Staff Ops', icon: ChefHat, role: 'staff' }
-  ];
+  const navItems =
+    activeRole === 'staff'
+      ? [
+          { id: 'staff', label: 'Orders', icon: ChefHat },
+          { id: 'live-queue', label: 'Queue', icon: Clock },
+          { id: 'notifications', label: 'Alerts', icon: Bell, dot: unreadNotifCount > 0 }
+        ]
+      : [
+          { id: 'overview', label: 'Home', icon: LayoutGrid },
+          { id: 'menu', label: 'Menu', icon: UtensilsCrossed },
+          { id: 'live-queue', label: 'Queue', icon: Clock },
+          { id: 'my-orders', label: 'Orders', icon: Receipt, dot: hasLiveOrder }
+        ];
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-lg">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around">
       {navItems.map((item) => {
         const Icon = item.icon;
         const isActive = activeTab === item.id;
@@ -51,31 +41,18 @@ export default function MobileNav() {
           <button
             type="button"
             key={item.id}
-            onClick={() => {
-              setActiveTab(item.id);
-              if (item.role === 'staff') {
-                setActiveRole('staff');
-              } else if (item.role === 'student') {
-                setActiveRole('student');
-              }
-            }}
-            className={`relative flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-all ${
-              isActive
-                ? 'text-[#14251F] font-bold scale-105'
-                : 'text-slate-400 hover:text-slate-600'
+            onClick={() => setActiveTab(item.id)}
+            className={`relative flex flex-col items-center gap-0.5 py-1.5 px-4 rounded-xl transition-colors ${
+              isActive ? 'text-[#163A2E] font-semibold' : 'text-slate-500'
             }`}
           >
-            <div className={`relative p-1 rounded-lg ${isActive ? 'bg-[#C8F169] text-[#14251F]' : ''}`}>
+            <div className={`relative p-1 rounded-lg ${isActive ? 'bg-[#E8F2ED]' : ''}`}>
               <Icon className="w-5 h-5" />
               {item.dot && !isActive && (
-                <span
-                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ${
-                    item.dotColor || 'bg-emerald-500'
-                  } border border-white`}
-                />
+                <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-600" />
               )}
             </div>
-            <span className="text-[10px] font-medium">{item.label}</span>
+            <span className="text-xs">{item.label}</span>
           </button>
         );
       })}

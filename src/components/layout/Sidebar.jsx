@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useApp } from '../../context/useApp';
+import { getInitials } from '../../utils/auth';
 import {
   LayoutGrid,
   UtensilsCrossed,
@@ -7,24 +8,20 @@ import {
   Receipt,
   Bell,
   ChefHat,
-  RotateCcw
+  LogOut
 } from 'lucide-react';
-import RoleSwitcher from './RoleSwitcher';
-import ConfirmModal from '../common/ConfirmModal';
 
 export default function Sidebar() {
   const {
+    currentUser,
     activeTab,
     setActiveTab,
     activeRole,
-    setActiveRole,
     unreadNotifCount,
-    handleResetDemo,
     activeOrder,
-    orders
+    orders,
+    logout
   } = useApp();
-
-  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
 
   const activeQueueCount = orders.filter(
     (o) => o.status === 'placed' || o.status === 'preparing'
@@ -36,162 +33,135 @@ export default function Sidebar() {
       activeOrder.status === 'preparing' ||
       activeOrder.status === 'ready');
 
-  const navItems = [
-    { id: 'overview', label: 'Overview', icon: LayoutGrid, role: 'all' },
-    { id: 'menu', label: 'Explore Menu', icon: UtensilsCrossed, role: 'student' },
-    {
-      id: 'my-orders',
-      label: 'My Orders',
-      icon: Receipt,
-      role: 'student',
-      badge: isOrderInFlight ? activeOrder.tokenNumber : null
-    },
-    {
-      id: 'live-queue',
-      label: 'Live Queue',
-      icon: Clock,
-      role: 'all',
-      badge: activeQueueCount > 0 ? String(activeQueueCount) : null
-    },
-    {
-      id: 'notifications',
-      label: 'Notifications',
-      icon: Bell,
-      role: 'all',
-      badge: unreadNotifCount > 0 ? String(unreadNotifCount) : null
-    },
-    {
-      id: 'staff',
-      label: 'Staff Dashboard',
-      icon: ChefHat,
-      role: 'staff',
-      badge: activeQueueCount > 0 ? `${activeQueueCount} open` : null
-    }
-  ];
-
-  const filteredItems = navItems.filter(
-    (item) => item.role === 'all' || item.role === activeRole
-  );
+  const navItems =
+    activeRole === 'staff'
+      ? [
+          {
+            id: 'staff',
+            label: 'Orders Board',
+            icon: ChefHat,
+            badge: activeQueueCount > 0 ? String(activeQueueCount) : null
+          },
+          {
+            id: 'live-queue',
+            label: 'Live Queue',
+            icon: Clock
+          },
+          {
+            id: 'notifications',
+            label: 'Notifications',
+            icon: Bell,
+            badge: unreadNotifCount > 0 ? String(unreadNotifCount) : null
+          }
+        ]
+      : [
+          { id: 'overview', label: 'Home', icon: LayoutGrid },
+          { id: 'menu', label: 'Menu', icon: UtensilsCrossed },
+          {
+            id: 'my-orders',
+            label: 'My Orders',
+            icon: Receipt,
+            badge: isOrderInFlight ? activeOrder.tokenNumber : null
+          },
+          {
+            id: 'live-queue',
+            label: 'Live Queue',
+            icon: Clock,
+            badge: activeQueueCount > 0 ? String(activeQueueCount) : null
+          },
+          {
+            id: 'notifications',
+            label: 'Notifications',
+            icon: Bell,
+            badge: unreadNotifCount > 0 ? String(unreadNotifCount) : null
+          }
+        ];
 
   return (
-    <>
-      <aside className="hidden md:flex flex-col w-64 bg-[#14251F] text-white min-h-screen sticky top-0 h-screen p-5 justify-between shrink-0 shadow-xl border-r border-emerald-950">
-        <div className="space-y-6">
-          {/* Logo & Tagline */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('overview')}
-            className="px-2 pt-2 text-left w-full group"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-[#C8F169] flex items-center justify-center text-[#14251F] font-black text-xl shadow-md border-2 border-[#C8F169]/40 group-hover:scale-105 transition-transform">
-                QB
-              </div>
-              <div>
-                <h1 className="text-xl font-bold tracking-tight text-white">QueueBite</h1>
-                <p className="text-[10px] font-medium text-emerald-300/80 tracking-wide">
-                  Order smart. Skip guesswork.
-                </p>
-              </div>
-            </div>
-          </button>
-
-          {/* Shared Token Banner Pill */}
-          <div className="mx-2 p-2.5 bg-emerald-950/80 rounded-2xl border border-emerald-800/60 text-center space-y-1">
-            <p className="text-[10px] uppercase font-black tracking-wider text-[#C8F169]">
-              Shared Kitchen Queue
-            </p>
-            <p className="text-[11px] text-emerald-200/90 font-semibold leading-tight">
-              One Canteen. One Queue. One Token System.
+    <aside className="hidden md:flex flex-col w-64 bg-white text-slate-900 border-r border-slate-200/80 min-h-screen sticky top-0 h-screen px-4 py-6 justify-between shrink-0">
+      <div className="space-y-8">
+        {/* Brand */}
+        <button
+          type="button"
+          onClick={() => setActiveTab(activeRole === 'staff' ? 'staff' : 'overview')}
+          className="px-2 flex items-center gap-3 text-left w-full"
+        >
+          <div className="w-10 h-10 rounded-xl bg-[#163A2E] text-white flex items-center justify-center font-extrabold text-sm tracking-tight shrink-0">
+            QB
+          </div>
+          <div>
+            <p className="text-lg font-bold text-slate-900 leading-tight">QueueBite</p>
+            <p className="text-xs text-slate-500">
+              {activeRole === 'staff' ? 'Staff Portal' : 'Campus Canteen'}
             </p>
           </div>
+        </button>
 
-          {/* Role Switcher in Sidebar Header */}
-          <div className="px-2 pt-1">
-            <p className="text-[10px] uppercase font-bold tracking-wider text-emerald-400/70 mb-2">
-              Demo Context
-            </p>
-            <RoleSwitcher />
+        {/* Navigation */}
+        <nav className="space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                type="button"
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-[#E8F2ED] text-[#163A2E] font-semibold'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon
+                    className={`w-5 h-5 ${isActive ? 'text-[#163A2E]' : 'text-slate-400'}`}
+                  />
+                  <span>{item.label}</span>
+                </span>
+                {item.badge && (
+                  <span
+                    className={`px-2 py-0.5 text-xs rounded-full font-semibold ${
+                      isActive
+                        ? 'bg-[#163A2E] text-white'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* User profile & Sign out */}
+      <div className="space-y-3 pt-4 border-t border-slate-100">
+        <div className="flex items-center gap-3 px-2">
+          <div className="w-10 h-10 rounded-full bg-[#E8F2ED] text-[#163A2E] font-bold flex items-center justify-center text-sm shrink-0">
+            {getInitials(currentUser?.name)}
           </div>
-
-          {/* Navigation Links */}
-          <nav className="space-y-1.5 pt-1">
-            {filteredItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  type="button"
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    if (item.id === 'staff') setActiveRole('staff');
-                  }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 ${
-                    isActive
-                      ? 'bg-[#C8F169] text-[#14251F] font-bold shadow-md'
-                      : 'text-emerald-100/70 hover:bg-emerald-900/50 hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon
-                      className={`w-5 h-5 ${isActive ? 'text-[#14251F]' : 'text-emerald-300/80'}`}
-                    />
-                    <span>{item.label}</span>
-                  </div>
-                  {item.badge && (
-                    <span
-                      className={`px-2 py-0.5 text-[10px] rounded-full font-bold ${
-                        isActive
-                          ? 'bg-[#14251F] text-[#C8F169]'
-                          : 'bg-emerald-500/20 text-emerald-300'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Footer / Demo Controls & Profile */}
-        <div className="space-y-4 pt-4 border-t border-emerald-900/60">
-          <button
-            type="button"
-            onClick={() => setIsResetModalOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-800/60 rounded-xl transition-all"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Demo Data</span>
-          </button>
-
-          <div className="flex items-center gap-3 p-2 bg-emerald-950/40 rounded-xl border border-emerald-900/40">
-            <div className="w-9 h-9 rounded-full bg-emerald-800 text-emerald-200 font-semibold flex items-center justify-center text-sm border border-emerald-700">
-              {activeRole === 'staff' ? 'CO' : 'AS'}
-            </div>
-            <div className="overflow-hidden">
-              <p className="text-xs font-semibold text-white truncate">
-                {activeRole === 'staff' ? 'Canteen Cashier' : 'Alex Student'}
-              </p>
-              <p className="text-[10px] text-emerald-300/70 truncate">
-                {activeRole === 'staff' ? 'Physical & Online Queue' : 'Computer Science • Yr 3'}
-              </p>
-            </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-900 truncate">
+              {currentUser?.name}
+            </p>
+            <p className="text-xs text-slate-500 truncate">
+              {currentUser?.role === 'staff' ? 'Canteen Staff' : 'Student'}
+              {currentUser?.campusId ? ` • ${currentUser.campusId}` : ''}
+            </p>
           </div>
         </div>
-      </aside>
 
-      <ConfirmModal
-        isOpen={isResetModalOpen}
-        onClose={() => setIsResetModalOpen(false)}
-        onConfirm={handleResetDemo}
-        title="Reset Demo Data?"
-        message="This will clear any placed orders, cart items, custom menu changes, and restore the seeded QB-026 through QB-029 demo queue (next token QB-030)."
-        confirmLabel="Reset Demo"
-        variant="warning"
-      />
-    </>
+        <button
+          type="button"
+          onClick={logout}
+          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 text-sm font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Sign out</span>
+        </button>
+      </div>
+    </aside>
   );
 }

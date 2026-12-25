@@ -4,24 +4,25 @@
 import { INITIAL_MENU_ITEMS } from '../data/menuData';
 
 export const STORAGE_KEYS = {
-  ORDERS: 'queuebite_orders_v2',
-  TOKEN_COUNTER: 'queuebite_token_counter_v2',
-  NOTIFICATIONS: 'queuebite_notifications_v2',
-  KITCHEN_SLOTS: 'queuebite_kitchen_slots_v2',
-  ACTIVE_ORDER_ID: 'queuebite_active_order_id_v2',
-  CART: 'queuebite_cart_v2',
-  MENU_ITEMS: 'queuebite_menu_items_v2'
+  ORDERS: 'queuebite_orders_v3',
+  TOKEN_COUNTER: 'queuebite_token_counter_v3',
+  NOTIFICATIONS: 'queuebite_notifications_v3',
+  KITCHEN_SLOTS: 'queuebite_kitchen_slots_v3',
+  ACTIVE_ORDER_ID: 'queuebite_active_order_id_v3',
+  CART: 'queuebite_cart_v3',
+  MENU_ITEMS: 'queuebite_menu_items_v3'
 };
 
-// Seed initial orders so both Online & Walk-in channels are visible immediately
+// Initial active kitchen queue orders so wait predictions work immediately
 export function getSeededOrders() {
   const now = Date.now();
   return [
     {
-      id: 'ord-demo-027',
+      id: 'ord-027',
       tokenNumber: 'QB-027',
+      userId: null,
       source: 'online',
-      customerName: 'Rahul Verma (Online)',
+      customerName: 'Rahul Verma',
       items: [
         { id: 'item-2', name: 'Masala Dosa', price: 50, quantity: 1, prepTimeMinutes: 8 },
         { id: 'item-9', name: 'Hot Tea (Chai)', price: 15, quantity: 2, prepTimeMinutes: 2 }
@@ -36,10 +37,11 @@ export function getSeededOrders() {
       notes: 'Less spicy dosa'
     },
     {
-      id: 'ord-demo-028',
+      id: 'ord-028',
       tokenNumber: 'QB-028',
+      userId: null,
       source: 'walk-in',
-      customerName: 'Counter Customer (Walk-in)',
+      customerName: 'Counter Guest',
       items: [
         { id: 'item-6', name: 'Samosa (2 Pcs)', price: 20, quantity: 2, prepTimeMinutes: 3 },
         { id: 'item-10', name: 'Filter Coffee', price: 20, quantity: 1, prepTimeMinutes: 2 }
@@ -54,10 +56,11 @@ export function getSeededOrders() {
       notes: 'Takeaway pack'
     },
     {
-      id: 'ord-demo-029',
+      id: 'ord-029',
       tokenNumber: 'QB-029',
+      userId: null,
       source: 'online',
-      customerName: 'Priya Sharma (Online)',
+      customerName: 'Priya Sharma',
       items: [
         { id: 'item-3', name: 'Veg Meals', price: 80, quantity: 1, prepTimeMinutes: 10 }
       ],
@@ -68,26 +71,6 @@ export function getSeededOrders() {
       createdAt: new Date(now - 3 * 60000).toISOString(),
       estimatedWaitMinutes: 14,
       notes: ''
-    },
-    {
-      id: 'ord-demo-026',
-      tokenNumber: 'QB-026',
-      source: 'online',
-      customerName: 'Alex Student',
-      items: [
-        { id: 'item-1', name: 'Idli (2 Pcs)', price: 30, quantity: 1, prepTimeMinutes: 5 },
-        { id: 'item-10', name: 'Filter Coffee', price: 20, quantity: 1, prepTimeMinutes: 2 }
-      ],
-      subtotal: 50,
-      total: 50,
-      paymentMethod: 'UPI',
-      status: 'completed',
-      createdAt: new Date(now - 35 * 60000).toISOString(),
-      preparingAt: new Date(now - 32 * 60000).toISOString(),
-      readyAt: new Date(now - 26 * 60000).toISOString(),
-      completedAt: new Date(now - 22 * 60000).toISOString(),
-      estimatedWaitMinutes: 5,
-      notes: 'Extra coconut chutney'
     }
   ];
 }
@@ -96,31 +79,13 @@ export function getSeededNotifications() {
   const now = Date.now();
   return [
     {
-      id: 'notif-1',
-      title: 'Shared Queue Active',
-      message: 'One Canteen. One Queue. One Token System initialized.',
+      id: 'notif-welcome',
+      title: 'Canteen Kitchen is Open',
+      message: 'Online and counter orders share one fair FIFO token queue.',
       timestamp: new Date(now - 15 * 60000).toISOString(),
       read: true,
       type: 'system',
       orderId: null
-    },
-    {
-      id: 'notif-2',
-      title: 'Order Preparing',
-      message: 'Online Order QB-027 is now being prepared in kitchen slot 1.',
-      timestamp: new Date(now - 11 * 60000).toISOString(),
-      read: false,
-      type: 'info',
-      orderId: 'ord-demo-027'
-    },
-    {
-      id: 'notif-3',
-      title: 'Walk-in Order Added',
-      message: 'Walk-in Counter Order QB-028 entered into shared kitchen queue.',
-      timestamp: new Date(now - 8 * 60000).toISOString(),
-      read: false,
-      type: 'info',
-      orderId: 'ord-demo-028'
     }
   ];
 }
@@ -154,13 +119,13 @@ export function saveStoredOrders(orders) {
   try {
     localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
   } catch {
-    // ignore storage quota / privacy errors
+    // ignore storage errors
   }
 }
 
 /**
  * Generate next sequential token (QB-030, QB-031, QB-032...)
- * Shared by both Online and Walk-in order entries!
+ * Shared by both Online and Walk-in order entries.
  */
 export function generateNextToken() {
   try {
@@ -270,30 +235,4 @@ export function saveStoredMenuItems(items) {
   } catch {
     // ignore
   }
-}
-
-/**
- * Reset all demo data cleanly back to QB-030 sequence
- */
-export function resetDemoData() {
-  const orders = getSeededOrders();
-  const notifications = getSeededNotifications();
-  const menuItems = INITIAL_MENU_ITEMS;
-  try {
-    localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
-    localStorage.setItem(STORAGE_KEYS.TOKEN_COUNTER, '30');
-    localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(notifications));
-    localStorage.setItem(STORAGE_KEYS.KITCHEN_SLOTS, '3');
-    localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify([]));
-    localStorage.setItem(STORAGE_KEYS.MENU_ITEMS, JSON.stringify(menuItems));
-    localStorage.removeItem(STORAGE_KEYS.ACTIVE_ORDER_ID);
-  } catch {
-    // ignore
-  }
-  return {
-    orders,
-    notifications,
-    kitchenSlots: 3,
-    menuItems
-  };
 }

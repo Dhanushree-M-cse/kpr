@@ -1,45 +1,28 @@
-# QueueBite — Smart Campus Canteen & Live Queue
+# QueueBite — Campus Canteen Ordering & Queue
 
-**One Canteen. One Queue. One Token System.**
-
-QueueBite is a React + Vite + Tailwind CSS campus canteen ordering and live queue management web application. Both **online student app orders** and **physical counter walk-in orders** share a single sequential token generator (`QB-030`, `QB-031`, ...) and execute strictly **FIFO** in one unified kitchen queue.
+A calm, easy-to-use React + Vite + Tailwind CSS app for campus canteen ordering with **account-based Login & Register**, separate **Student** and **Staff** portals, and one shared FIFO token queue for online and walk-in counter orders.
 
 ## Features
 
-### Student Experience
-- **Overview Dashboard**: Live queue pulse, active token progress timeline, 3-step shared queue flow, popular dishes, and one-click multi-quantity reorder from past completed orders.
-- **Interactive Menu**: Search (synced with the top bar), category pills with item counts, Under ₹50 filter, sorting (`Popular`, `Fastest Prep`, `Price Low → High`, `Price High → Low`), and live `Sold Out` state handling.
-- **Cart & Checkout Drawer**: Persistent cart, quantity controls, sold-out safety checks, payment method selection (`UPI Instant`, `Campus Card`, `Pay at Counter`), special instructions, live ETA preview, confirmation modal, and token receipt modal.
-- **Live Queue & Wait Predictor**: High-contrast **Ready for Pickup** display board, FIFO active token cards with channel badges (`Online App` / `Walk-in`), per-order live ETAs, and interactive kitchen prep-slot simulator (`2–5` slots).
-- **Order Tracker**: Live recalculated queue position and ETA, milestone timestamps (`Placed`, `Preparing`, `Ready`, `Completed`), in-app cancel confirmation modal, reorder button, and filterable shared order history.
-- **Notifications & Live Toasts**: Real-time toast alerts and filterable notifications page with click-to-track token links, delete, mark-all-read, and clear-all controls.
-- **BiteBot AI Assistant**: Floating state-aware assistant answering live queue ETA, order status, cart contents, dish prices/availability, fastest snacks, budget recommendations, payment methods, and shared token questions.
-
-### Staff Operations Dashboard
-- **Unified Kanban Board**: `Pending`, `Preparing`, `Ready`, and `Completed` columns sorted FIFO for active stages, with source badges (`Online App` / `Counter Walk-in`), notes, channel filter, search, recall/undo transitions, cancel confirmation, expandable completed list, and cancelled order viewer.
-- **Counter Walk-In Order Entry**: Modal sharing the exact same `createOrder()` logic and sequential token counter as online orders, with item search, `Cash`/`UPI` selector, sold-out awareness, and live ETA preview.
-- **Menu Availability Manager**: Toggle any item between **In Stock** and **Sold Out** in real time, and publish new menu items directly to the live student menu.
-- **Revenue & Channel Summary**: Live total revenue and online vs. walk-in order counts.
-
-### Reliability & Persistence
-- Full `localStorage` persistence for orders, sequential token counter, active order selection, cart, menu items/availability, notifications, and kitchen prep slots.
-- Real-time cross-tab synchronization via the browser `storage` event (open Student View in one tab and Staff Ops in another!).
-- Safe in-app confirmation modals for destructive actions and Reset Demo Data (`QB-030` seed restoration).
+- **Login & Register**: Create a Student or Staff account (name, optional roll number/staff ID, email, and SHA-256 hashed password saved in `localStorage`). Users only see the interface for their role and can sign out anytime.
+- **Student Portal**:
+  - **Home**: Clean greeting, live queue status, active order progress, popular items, and one-click reorder from past orders.
+  - **Menu**: Search, category filters with counts, `Under ₹50` toggle, sort options, and live `Sold out` handling.
+  - **Cart & Checkout**: Persistent cart, payment method choice (`UPI`, `Campus Card`, `Pay at Counter`), pickup name (prefilled from your account), notes, and order confirmation with token.
+  - **My Orders**: Live queue position, estimated wait, milestone timeline, cancel confirmation, reorder button, and order history filters.
+  - **Live Queue**: Counter 1 ready board and FIFO token queue showing online & walk-in orders.
+  - **Notifications & Assistant**: Filterable updates and a compact canteen assistant for wait times, menu prices, and quick picks.
+- **Staff Portal**:
+  - **Orders Board**: 4-column FIFO Kanban (`Pending`, `Preparing`, `Ready`, `Completed`) with search, channel filters (`All`, `Online`, `Walk-in`), slot control, undo/recall, cancel confirmation, and revenue summary.
+  - **New Walk-In Order**: Shared token generator and FIFO queue with item search and `Cash`/`UPI` payment toggle.
+  - **Menu Stock**: Toggle items `In stock` / `Sold out` or add new items directly to the student menu.
 
 ## Scripts
 
 ```bash
 npm install
-npm run dev      # Start Vite dev server
-npm run lint     # Run Oxlint
-npm run build    # Production build
-npm run preview  # Preview production build
+npm run dev
+npm run lint
+npm run build
+npm run preview
 ```
-
-## Queue Wait Prediction Formula
-
-```text
-estimatedWaitMinutes = ceil(ordersAhead / prepSlots) * avgBatchMinutes + maxItemPrepTime
-```
-
-Active orders are sorted chronologically (FIFO) by creation timestamp so online and walk-in tokens are served strictly in arrival order.
