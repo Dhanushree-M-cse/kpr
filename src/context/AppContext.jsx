@@ -54,6 +54,7 @@ export function AppProvider({ children }) {
     return session?.role === 'staff' ? 'staff' : 'overview';
   });
   const [searchQuery, setSearchQuery] = useState('');
+  const [authView, setAuthView] = useState(null); // null (landing) | 'login' | 'register'
   const [notifications, setNotifications] = useState(() => getStoredNotifications());
   const [kitchenSlots, setKitchenSlotsState] = useState(() => getKitchenSlots());
   const [activeOrderId, setActiveOrderId] = useState(() =>
@@ -220,6 +221,7 @@ export function AppProvider({ children }) {
     setActiveOrderId(null);
     setSearchQuery('');
     setCart([]);
+    setAuthView(null);
     setActiveTab('overview');
   }, []);
 
@@ -595,6 +597,8 @@ export function AppProvider({ children }) {
       value={{
         currentUser,
         isAuthenticated: Boolean(currentUser),
+        authView,
+        setAuthView,
         login,
         register,
         logout,

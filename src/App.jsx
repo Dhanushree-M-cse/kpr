@@ -8,6 +8,7 @@ import CartDrawer from './components/menu/CartDrawer';
 import BiteBot from './components/chat/BiteBot';
 import ToastContainer from './components/common/ToastContainer';
 
+import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 import OverviewPage from './pages/OverviewPage';
 import MenuPage from './pages/MenuPage';
@@ -17,13 +18,26 @@ import StaffDashboardPage from './pages/StaffDashboardPage';
 import NotificationsPage from './pages/NotificationsPage';
 
 function AppContent() {
-  const { isAuthenticated, activeRole, activeTab } = useApp();
+  const { isAuthenticated, activeRole, activeTab, authView, setAuthView } = useApp();
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   if (!isAuthenticated) {
+    if (authView === 'login' || authView === 'register') {
+      return (
+        <>
+          <AuthPage
+            key={authView}
+            initialMode={authView}
+            onBack={() => setAuthView(null)}
+          />
+          <ToastContainer />
+        </>
+      );
+    }
+
     return (
       <>
-        <AuthPage />
+        <LandingPage onOpenAuth={(mode) => setAuthView(mode)} />
         <ToastContainer />
       </>
     );

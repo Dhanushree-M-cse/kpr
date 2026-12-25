@@ -8,13 +8,14 @@ import {
   ChefHat,
   User,
   ArrowRight,
+  ArrowLeft,
   AlertCircle
 } from 'lucide-react';
 
-export default function AuthPage() {
+export default function AuthPage({ initialMode = 'login', onBack = null }) {
   const { login, register } = useApp();
 
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState(initialMode); // 'login' | 'register'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -134,6 +135,17 @@ export default function AuthPage() {
           </div>
 
           <div className="space-y-6 max-w-md w-full mx-auto">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to home</span>
+              </button>
+            )}
+
             <div className="space-y-1.5">
               <h2 className="text-2xl font-bold text-slate-900">
                 {mode === 'login' ? 'Sign in to QueueBite' : 'Create your account'}
